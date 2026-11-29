@@ -5,15 +5,19 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
+
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -105,5 +109,31 @@ public class AuthController {
         Account user = users.findByUsername(caller.getName()).orElseThrow();
         Set<String> ids = user.getFavoriteRecipes() == null ? Set.of() : user.getFavoriteRecipes();
         return recipes.findAllById(ids).stream().map(RecipeResponse::from).toList();
-}
+    }
+    
+     /** Save a recipe. It is a set, so saving the same recipe twice changes nothing. */
+    @PutMapping("/favorites/{recipeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void saveRecipe(@PathVariable String recipeId, Authentication caller) {
+        if (!recipes.existsById(recipeId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No recipe with id " + recipeId);
+        }
+        Account user = users.findByUsername(caller.getName()).orElseThrow();
+        if (user.getFavoriteRecipes() == null) {
+            user.setFavoriteRecipes(new HashSet<>());      // older accounts start with null
+        }
+        user.getFavoriteRecipes().add(recipeId);
+        users.save(user);
+    }
+
+    /** Un-save a recipe. Removing something that was not saved is fine. */
+    @DeleteMapping("/favorites/{recipeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unsaveRecipe(@PathVariable String recipeId, Authentication caller) {
+        Account user = users.findByUsername(caller.getName()).orElseThrow();
+        if (user.getFavoriteRecipes() != null) {
+            user.getFavoriteRecipes().remove(recipeId);
+            users.save(user);
+        }
+    }
 }

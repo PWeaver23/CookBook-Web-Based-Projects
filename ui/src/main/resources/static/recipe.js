@@ -1,6 +1,81 @@
 const API = "http://localhost:8080/api/recipes";
+const ACCOUNT_API = "http://localhost:8080/api/auth";
 
 console.log("recipe.js loaded");
+
+// Save button 
+
+function token() {
+  return sessionStorage.getItem("token");
+}
+
+function authedFetch(url, method = "GET") {
+  return fetch(url, { method: method, headers: { Authorization: "Bearer " + token() } });
+}
+
+
+async function isSaved(recipeId) {
+  const response = await authedFetch(`${ACCOUNT_API}/favorites`);
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  const saved = await response.json();
+  return saved.some(r => r.id === recipeId);
+}
+
+
+async function addSaveButton(card, recipeId) {
+  if (!token()) return;
+
+  let saved;
+  try {
+    saved = await isSaved(recipeId);
+  } catch (err) {
+    console.error(err);
+    return;                      
+  }
+  if (saved === null) return;    
+
+  const button = document.createElement("button");
+  button.type = "button";
+
+  const message = document.createElement("span");
+  message.className = "meta";
+
+  const bar = document.createElement("div");
+  bar.className = "actions";
+  bar.append(button, message);
+
+  function showLabel() {
+    button.textContent = saved ? "Saved \u2713 (click to remove)" : "Save recipe";
+  }
+  showLabel();
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    message.textContent = "";
+    try {
+      const method = saved ? "DELETE" : "PUT";
+      const response = await authedFetch(`${ACCOUNT_API}/favorites/${recipeId}`, method);
+      if (response.status === 401) {
+        message.textContent = "Your login expired. Please log in again.";
+      } else if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`);
+      } else {
+        saved = !saved;             // it worked: flip the button
+        showLabel();
+      }
+    } catch (err) {
+      console.error(err);
+      message.textContent = "Couldn't update your saved recipes right now.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  card.querySelector("h2").after(bar);
+}
+
+// Load recipe 
 
 async function loadRecipe() {
   const container = document.getElementById("recipeContainer");
@@ -20,10 +95,12 @@ async function loadRecipe() {
     }
     if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 
-    const recipe = await response.json();   // a single object now
+    const recipe = await response.json(); 
     const title = document.getElementById("pageTitle");
     title.textContent = recipe.title;
-    container.append(buildRecipeCard(recipe));
+    const card = buildRecipeCard(recipe);
+    container.append(card);
+    addSaveButton(card, recipe.id); 
   } catch (err) {
     console.error(err);
     container.textContent = "Couldn't load that recipe right now.";
