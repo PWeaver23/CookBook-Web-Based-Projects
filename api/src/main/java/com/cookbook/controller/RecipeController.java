@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -71,5 +76,52 @@ public class RecipeController {
             body.steps()
         );
         return RecipeResponse.from(recipes.save(recipe));
+    }
+
+    // PUT /api/recipes/{id} updates a recipe. Only the recipe's creator or an admin may do this.
+    @PutMapping("/{id}")
+    public RecipeResponse update(@PathVariable String id, @RequestBody RecipeRequest body, Authentication caller) {
+        Recipe recipe = findRecipeCallerMayChange(id, caller);
+
+        RecipeType type = RecipeType.textToType(body.recipeType());
+        if (type == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown recipe type " + body.recipeType());
+        }
+
+        recipe.setTitle(body.title());
+        recipe.setRecipeType(type);
+        recipe.setIngredients(body.ingredients());
+        recipe.setSteps(body.steps());
+        // postedById is NOT changed, so an admin who edits a recipe doesn't become its creator
+        return RecipeResponse.from(recipes.save(recipe));
+    }
+
+    // DELETE /api/recipes/{id} deletes a recipe. Only the recipe's creator or an admin may do this.
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String id, Authentication caller) {
+        Recipe recipe = findRecipeCallerMayChange(id, caller);
+        recipes.delete(recipe);
+    }
+
+    // Finds the recipe and checks that the caller may change it:
+    //   ADMIN -> may change any recipe
+    //   USER  -> only if the account in the token is the one that posted the recipe
+    // Otherwise the request stops with 403 and the database is not touched.
+    private Recipe findRecipeCallerMayChange(String id, Authentication caller) {
+        Recipe recipe = recipes.findById(id).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "No recipe with id " + id));
+
+        boolean isAdmin = caller.getAuthorities().stream()
+            .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (isAdmin) {
+            return recipe;
+        }
+
+        Account user = users.findByUsername(caller.getName()).orElseThrow();
+        if (!user.getId().equals(recipe.getPostedById())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change recipes you created");
+        }
+        return recipe;
     }
 }

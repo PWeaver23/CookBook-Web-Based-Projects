@@ -1,5 +1,6 @@
 const API = "http://localhost:8080/api/recipes";
 const ACCOUNT_API = "http://localhost:8080/api/auth";
+const TYPE_API = "http://localhost:8080/api/types";
 
 console.log("recipe.js loaded");
 
@@ -9,8 +10,14 @@ function token() {
   return sessionStorage.getItem("token");
 }
 
-function authedFetch(url, method = "GET") {
-  return fetch(url, { method: method, headers: { Authorization: "Bearer " + token() } });
+function authedFetch(url, method = "GET", body) {
+  const headers = { Authorization: "Bearer " + token() };
+  const options = { method: method, headers: headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  return fetch(url, options);
 }
 
 
@@ -75,6 +82,174 @@ async function addSaveButton(card, recipeId) {
   card.querySelector("h2").after(bar);
 }
 
+// Edit / delete buttons (only for the recipe's creator, or an admin)
+
+async function whoAmI() {
+  if (!token()) return null;
+  try {
+    const response = await authedFetch(`${ACCOUNT_API}/me`);
+    if (!response.ok) return null;
+    return await response.json();          // {id, username, role}
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+function errorText(status, verb) {
+  if (status === 401) return "Your login expired. Please log in again.";
+  if (status === 403) return "You can only change recipes you created.";
+  if (status === 404) return "That recipe no longer exists.";
+  return `Couldn't ${verb} the recipe (status ${status}).`;
+}
+
+async function addOwnerButtons(card, recipe) {
+  const me = await whoAmI();
+  if (!me) return;                                       // logged out: no buttons
+  const canChange = me.role === "ADMIN" || me.id === recipe.postedById;
+  if (!canChange) return;                                // not yours: no buttons (the API refuses too)
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "Edit recipe";
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "danger";
+  deleteButton.textContent = "Delete recipe";
+
+  const message = document.createElement("span");
+  message.className = "meta";
+
+  const bar = document.createElement("div");
+  bar.className = "actions";
+  bar.append(editButton, deleteButton, message);
+  card.append(bar);
+
+  deleteButton.addEventListener("click", async () => {
+    if (!confirm(`Delete "${recipe.title}"? This can't be undone.`)) return;
+    deleteButton.disabled = true;
+    message.textContent = "";
+    try {
+      const response = await authedFetch(`${API}/${recipe.id}`, "DELETE");
+      if (response.ok) {
+        window.location.href = "index.html";             // it's gone, so go back to the list
+        return;
+      }
+      message.textContent = errorText(response.status, "delete");
+    } catch (err) {
+      console.error(err);
+      message.textContent = "Couldn't reach the server. Please try again.";
+    }
+    deleteButton.disabled = false;
+  });
+
+  editButton.addEventListener("click", async () => {
+    bar.hidden = true;
+    const form = await buildEditForm(recipe, () => { bar.hidden = false; });
+    card.append(form);
+  });
+}
+
+function labelled(text, field) {
+  const label = document.createElement("label");
+  label.textContent = text;
+  label.append(field);
+  return label;
+}
+
+async function buildEditForm(recipe, onCancel) {
+  const form = document.createElement("form");
+  form.className = "edit-form";
+
+  const title = document.createElement("input");
+  title.required = true;
+  title.value = recipe.title;
+
+  const type = document.createElement("select");
+  try {
+    const response = await fetch(TYPE_API);
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+    for (const t of await response.json()) {             // [{type: "Dinner"}, ...]
+      const option = document.createElement("option");
+      option.value = t.type;
+      option.textContent = t.type;
+      option.selected = t.type.toUpperCase() === recipe.recipeType;   // recipe has "DINNER"
+      type.append(option);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+
+  const ingredients = document.createElement("textarea");
+  ingredients.rows = 6;
+  ingredients.value = (recipe.ingredients ?? []).join("\n");
+
+  const steps = document.createElement("textarea");
+  steps.rows = 6;
+  steps.value = (recipe.steps ?? []).join("\n");
+
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "Save changes";
+
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+
+  const message = document.createElement("span");
+  message.className = "meta";
+
+  const buttons = document.createElement("div");
+  buttons.className = "actions";
+  buttons.append(save, cancel, message);
+
+  form.append(
+    labelled("Recipe name", title),
+    labelled("Type", type),
+    labelled("Ingredients (one per line)", ingredients),
+    labelled("Steps (one per line)", steps),
+    buttons
+  );
+
+  cancel.addEventListener("click", () => {
+    form.remove();
+    onCancel();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const lines = field => field.value.split("\n").map(s => s.trim()).filter(s => s !== "");
+    const body = {
+      title: title.value.trim(),
+      recipeType: type.value,
+      postedById: recipe.postedById,                     // the API ignores this and keeps the original creator
+      ingredients: lines(ingredients),
+      steps: lines(steps)
+    };
+    if (body.ingredients.length === 0 || body.steps.length === 0) {
+      message.textContent = "Please keep at least one ingredient and one step.";
+      return;
+    }
+
+    save.disabled = true;
+    message.textContent = "";
+    try {
+      const response = await authedFetch(`${API}/${recipe.id}`, "PUT", body);
+      if (response.ok) {
+        window.location.reload();                        // show the updated recipe
+        return;
+      }
+      message.textContent = errorText(response.status, "save");
+    } catch (err) {
+      console.error(err);
+      message.textContent = "Couldn't reach the server. Please try again.";
+    }
+    save.disabled = false;
+  });
+
+  return form;
+}
 // Load recipe 
 
 async function loadRecipe() {
@@ -100,7 +275,8 @@ async function loadRecipe() {
     title.textContent = recipe.title;
     const card = buildRecipeCard(recipe);
     container.append(card);
-    addSaveButton(card, recipe.id); 
+    addSaveButton(card, recipe.id);
+    addOwnerButtons(card, recipe);
   } catch (err) {
     console.error(err);
     container.textContent = "Couldn't load that recipe right now.";
