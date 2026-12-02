@@ -6,6 +6,23 @@ console.log("app.js loaded");
 
 // ---------- Recipe Input ----------
 
+async function searchBar() {
+  search = document.getElementById("searchBar").value;
+
+  console.log("search: ", search)
+
+  const result = await callApi("GET", `?search=${search}`, RECIPE_API);
+  if (!result.ok) {
+    showFormMessage(messageOf(result));
+    return;
+  } 
+  else {
+    // reload recipe list to only include recipes that match the search
+    loadRecipeCards(result.data);
+  }  
+  
+}
+
 async function loadTypes() {
     const response = await fetch(TYPE_API);
     if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
@@ -112,7 +129,6 @@ async function finishRecipe(event) {
     ingredients: ingredients,
     steps: steps
   };
-  console.log("recipe: ", recipe)
 
   // POST recipe to API
   const result = await callApi("POST", "", RECIPE_API, recipe);
@@ -134,6 +150,7 @@ document.getElementById('closeAddButton').addEventListener('click', () => closeR
 document.getElementById('addRecipeForm').addEventListener('submit', finishRecipe);
 document.getElementById('dropIngredientRow').addEventListener('click', () => dropIngredientRow());
 document.getElementById('dropStepRow').addEventListener('click', () => dropStepRow());
+document.getElementById('searchBar').addEventListener('search', () => searchBar());
 
 
 // ---------- Account API ----------
@@ -228,22 +245,29 @@ updateAuthUI();   // on page load, restore the logged-in look if a token is save
 
 // ---------- Loading Information ----------
 
-async function loadRecipeCards() {
+async function loadRecipeCards(loadFromList) {
   const container = document.getElementById("recipeCards");
   container.innerHTML = "";
 
-  try {
-    const response = await callApi("GET", "", RECIPE_API);
-    if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
-
-    const recipes = await response.data;
-    const cards = await Promise.all(recipes.map(buildRecipeCard));
+  if (loadFromList) {
+    const cards = await Promise.all(loadFromList.map(buildRecipeCard));
     container.append(...cards);
-  } catch (err) {
-    console.error(err);
-    const msg = document.createElement("p");
-    msg.textContent = "Couldn't load recipes right now.";
-    container.append(msg);
+    return;
+  }
+  else {
+    try {
+      const response = await callApi("GET", "", RECIPE_API);
+      if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
+
+      const recipes = await response.data;
+      const cards = await Promise.all(recipes.map(buildRecipeCard));
+      container.append(...cards);
+    } catch (err) {
+      console.error(err);
+      const msg = document.createElement("p");
+      msg.textContent = "Couldn't load recipes right now.";
+      container.append(msg);
+    }
   }
 }
 
