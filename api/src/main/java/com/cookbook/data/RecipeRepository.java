@@ -17,4 +17,7 @@ public interface RecipeRepository extends MongoRepository<Recipe, String> {
 
     // All recipes of the given type, e.g. RecipeType.SNACK
     List<Recipe> findByRecipeType(RecipeType recipeType);
+
+    // True if a recipe scraped from this web page is already saved (used by the scraper to skip duplicates).
+    boolean existsBySourceUrl(String sourceUrl);
 }
