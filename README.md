@@ -17,10 +17,10 @@ To query database specifically
 
 ## Project Summary
 
-We will be making an online cookbook that collects and stores recipes found around the web.  
-Recipes will be categorized for breakfast, lunch, dinner, snack, and dessert. 
-Users will be able to select ingredients from the recipe to add to an onsite shopping list.  
-Users will be able to add and edit their own recipe to the site, choosing to make them public or keep them private. 
+An online cookbook that collects and stores recipes found around the web.  
+Recipes are categorized for breakfast, lunch, dinner, snack, beverage, and dessert. 
+Users are able to select ingredients from the recipe to add to an onsite shopping list.  
+Users are able to add and edit their own recipe to the site. 
 
 
 ## Planned Stack
