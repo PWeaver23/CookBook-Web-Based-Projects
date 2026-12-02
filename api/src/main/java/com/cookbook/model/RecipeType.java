@@ -7,7 +7,10 @@ public enum RecipeType {
     DINNER("Dinner"),
     SNACK("Snack"),
     DESSERT("Dessert"),
-    BEVERAGE("Beverage");
+    BEVERAGE("Beverage"),
+    BRUNCH("Brunch"),
+    LINNER("Linner"),
+    LATENIGHTMUCHIES("Late Night Munchies");
 
     private final String text;
 
@@ -27,6 +30,9 @@ public enum RecipeType {
             case "Dessert" -> DESSERT;
             case "Beverage" -> BEVERAGE;
             case "Snack" -> SNACK;
+            case "Brunch" -> BRUNCH;
+            case "Linner" -> LINNER;
+            case "Late Night Munchies" -> LATENIGHTMUCHIES;
             default -> null;
         };
     }
