@@ -19,6 +19,10 @@ public class Recipe {
     private List<String> ingredients;
     private List<String> steps;
 
+    // The web page a scraped recipe came from. Null for recipes added through the app.
+    // The scraper checks this before saving, so the same page is never added twice.
+    private String sourceUrl;
+
     public Recipe() { }
 
     // Used when creating a new recipe: no id yet, MongoDB assigns one on save.
@@ -76,5 +80,13 @@ public class Recipe {
 
     public void setSteps(List<String> steps) {
         this.steps = steps;
+    }
+
+    public String getSourceUrl() {
+        return sourceUrl;
+    }
+
+    public void setSourceUrl(String sourceUrl) {
+        this.sourceUrl = sourceUrl;
     }
 }
