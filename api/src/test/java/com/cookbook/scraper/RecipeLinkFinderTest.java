@@ -30,7 +30,7 @@ class RecipeLinkFinderTest {
     }
 
     private RecipeLinkFinder finder(int maxLinksPerSource) {
-        return new RecipeLinkFinder(fetcher, new ScraperProperties(List.of(SOURCE), maxLinksPerSource));
+        return new RecipeLinkFinder(fetcher, new ScraperProperties(List.of(SOURCE), maxLinksPerSource, null));
     }
 
     // A listing page with the given links on it.
