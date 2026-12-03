@@ -9,8 +9,6 @@ console.log("app.js loaded");
 async function searchBar() {
   search = document.getElementById("searchBar").value;
 
-  console.log("search: ", search)
-
   const result = await callApi("GET", `?search=${search}`, RECIPE_API);
   if (!result.ok) {
     showFormMessage(messageOf(result));
