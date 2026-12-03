@@ -17,7 +17,7 @@ public class TypeController {
 
     @GetMapping
     public List<TypeResponse> getAll() {
-        return Arrays.stream(RecipeType.values()).map(s -> new TypeResponse(s.getText())).collect(Collectors.toList());
+        return Arrays.stream(RecipeType.values()).map(TypeResponse::from).collect(Collectors.toList());
     }
     
 }

@@ -26,11 +26,18 @@ async function loadTypes() {
     if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
     const types = await response.json();
     const select = document.getElementById("recipeType");
+    const filter = document.getElementById("typeFilter");
     for (const type of types) {
         const option = document.createElement("option");
         option.value = type.type;
         option.textContent = type.type;
         select.appendChild(option);
+
+        // the filter compares against recipe.recipeType, which is the enum name ("DINNER")
+        const filterOption = document.createElement("option");
+        filterOption.value = type.name;
+        filterOption.textContent = type.type;
+        filter.appendChild(filterOption);
     }
 }
 
@@ -149,6 +156,7 @@ document.getElementById('addRecipeForm').addEventListener('submit', finishRecipe
 document.getElementById('dropIngredientRow').addEventListener('click', () => dropIngredientRow());
 document.getElementById('dropStepRow').addEventListener('click', () => dropStepRow());
 document.getElementById('searchBar').addEventListener('search', () => searchBar());
+document.getElementById('typeFilter').addEventListener('change', () => showRecipes());
 
 
 // ---------- Account API ----------
@@ -243,30 +251,47 @@ updateAuthUI();   // on page load, restore the logged-in look if a token is save
 
 // ---------- Loading Information ----------
 
-async function loadRecipeCards(loadFromList) {
-  const container = document.getElementById("recipeCards");
-  container.innerHTML = "";
+let loadedRecipes = [];   // everything from the last load or search, before the meal type filter
 
+async function loadRecipeCards(loadFromList) {
   if (loadFromList) {
-    const cards = await Promise.all(loadFromList.map(buildRecipeCard));
-    container.append(...cards);
-    return;
+    loadedRecipes = loadFromList;
   }
   else {
     try {
       const response = await callApi("GET", "", RECIPE_API);
       if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
-
-      const recipes = await response.data;
-      const cards = await Promise.all(recipes.map(buildRecipeCard));
-      container.append(...cards);
+      loadedRecipes = response.data;
     } catch (err) {
       console.error(err);
+      const container = document.getElementById("recipeCards");
+      container.innerHTML = "";
       const msg = document.createElement("p");
       msg.textContent = "Couldn't load recipes right now.";
       container.append(msg);
+      return;
     }
   }
+  await showRecipes();
+}
+
+// Draws the cards for the selected meal type ("" means all). Works together with the search.
+async function showRecipes() {
+  const container = document.getElementById("recipeCards");
+  const type = document.getElementById("typeFilter").value;
+  const recipes = type === "" ? loadedRecipes : loadedRecipes.filter(r => r.recipeType === type);
+
+  const cards = await Promise.all(recipes.map(buildRecipeCard));
+  container.innerHTML = "";
+
+  if (cards.length === 0) {
+    const msg = document.createElement("p");
+    msg.className = "note";
+    msg.textContent = "No recipes found.";
+    container.append(msg);
+    return;
+  }
+  container.append(...cards);
 }
 
 async function buildRecipeCard(recipe) {
@@ -304,4 +329,4 @@ function showFormMessage(text) {
   document.getElementById("formMessage").textContent = text;
 }
 
-loadTypes().then(loadRecipeCards);
+loadTypes().catch(console.error).then(() => loadRecipeCards());
