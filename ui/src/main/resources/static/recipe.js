@@ -330,8 +330,39 @@ function buildRecipeCard(recipe) {
       stepsList.append(li);
   });
 
-  card.append(title, heading, text, list, stepsHeading, stepsList);
+  card.append(title);
+  const source = buildSourceLine(recipe.sourceUrl);
+  if (source) card.append(source);
+  card.append(heading, text, list, stepsHeading, stepsList);
   return card;
+}
+
+// "Source: openstove.org" for recipes the scraper found on the web, linking to the original page.
+// This also gives the original site credit, which its license asks for.
+// Returns null for recipes added through the app (they have no sourceUrl).
+function buildSourceLine(sourceUrl) {
+  if (!sourceUrl) return null;
+
+  let url;
+  try {
+    url = new URL(sourceUrl);
+  } catch {
+    return null;                                         // not a valid address
+  }
+  // Only real web links: never turn something like "javascript:..." into a clickable link.
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+
+  const line = document.createElement("p");
+  line.className = "meta source";
+
+  const link = document.createElement("a");
+  link.href = url.href;
+  link.textContent = url.hostname.replace(/^www\./, "");
+  link.target = "_blank";                                // open the original site in a new tab
+  link.rel = "noopener noreferrer";                      // the other site can't control this tab
+
+  line.append("Source: ", link);
+  return line;
 }
 
 function onToggle(event) {

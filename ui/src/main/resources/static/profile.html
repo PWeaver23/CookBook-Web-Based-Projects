@@ -32,6 +32,14 @@
             <h2>Recipes I saved <span id="savedCount" class="meta"></span></h2>
             <div id="savedList"></div>
         </section>
+
+        <!-- Shown only to admins (profile.js). Runs the recipe scraper now, for testing. -->
+        <section class="card" id="adminTools" hidden>
+            <h2>Admin</h2>
+            <p class="note">The recipe scraper runs on its own every day at 9:00 AM. Use this to run it now.</p>
+            <button id="runScraperButton" type="button">Run recipe scraper now</button>
+            <p id="scraperMessage" class="note"></p>
+        </section>
     </div>
 
     <!-- Same form as the home page. The ids match so styles.css styles it the same way. -->

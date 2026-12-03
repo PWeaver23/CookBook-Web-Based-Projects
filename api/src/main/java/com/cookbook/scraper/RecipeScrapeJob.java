@@ -38,8 +38,11 @@ public class RecipeScrapeJob {
         this.scraper = scraper;
     }
 
+    // Also called by the admin "Run scraper now" button (ScraperController).
+    // "synchronized" makes runs take turns: if the button is pressed while the scheduled run
+    // is going, it waits for it to finish, so two runs can't save the same recipe twice.
     @Scheduled(cron = "${cookbook.scraper.cron:" + DEFAULT_CRON + "}")
-    public ScrapeResult run() {
+    public synchronized ScrapeResult run() {
         log.info("Weekly recipe scrape starting ({} sources)", properties.sources().size());
 
         List<String> recipeLinks = new ArrayList<>();

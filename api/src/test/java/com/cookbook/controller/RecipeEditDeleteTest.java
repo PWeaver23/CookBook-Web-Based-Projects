@@ -161,6 +161,23 @@ class RecipeEditDeleteTest {
         }
 
         @Test
+        void editKeepsTheSourceUrlOfAScrapedRecipe() throws Exception {
+            // If the edit lost sourceUrl, the weekly scraper would add the same recipe again.
+            existing.setSourceUrl("https://openstove.org/recipes/toast");
+
+            mvc.perform(put("/api/recipes/" + RECIPE_ID)
+                    .header("Authorization", bearer("admin", "ADMIN"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(EDIT_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceUrl").value("https://openstove.org/recipes/toast"));
+
+            ArgumentCaptor<Recipe> saved = ArgumentCaptor.forClass(Recipe.class);
+            verify(recipes).save(saved.capture());
+            assertThat(saved.getValue().getSourceUrl()).isEqualTo("https://openstove.org/recipes/toast");
+        }
+
+        @Test
         void otherUserGets403AndNothingIsSaved() throws Exception {
             mvc.perform(put("/api/recipes/" + RECIPE_ID)
                     .header("Authorization", bearer("bob", "USER"))

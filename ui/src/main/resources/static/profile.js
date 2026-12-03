@@ -232,6 +232,41 @@ document.getElementById("dropStepRow").addEventListener("click",
 document.getElementById("closeAddButton").addEventListener("click", closeAddRecipe);
 document.getElementById("addRecipeForm").addEventListener("submit", submitRecipe);
 
+// ---------- Admin: run the recipe scraper now ----------
+
+const SCRAPER_API = "http://localhost:8080/api/scraper";
+
+async function runScraper() {
+  const button = document.getElementById("runScraperButton");
+  const message = document.getElementById("scraperMessage");
+  button.disabled = true;
+  message.className = "note";
+  message.textContent = "Running... this takes about 1 second per recipe page.";
+
+  try {
+    const response = await authedFetch(`${SCRAPER_API}/run`, "POST");
+    if (!response.ok) {
+      message.className = "error";
+      message.textContent = response.status === 403
+        ? "Only admins can run the scraper."
+        : `The scraper couldn't run (error ${response.status}).`;
+      return;
+    }
+    const result = await response.json();
+    message.textContent = `Done: ${result.saved} new recipes saved, ${result.alreadySaved} already saved, `
+      + `${result.noRecipe} pages without a recipe, ${result.failed} failed to download.`;
+    loadMade(currentUser);               // scraped recipes are posted by the admin account, so refresh the list
+  } catch (err) {
+    console.error(err);
+    message.className = "error";
+    message.textContent = "Couldn't reach the server. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("runScraperButton").addEventListener("click", runScraper);
+
 // ---------- Start ----------
 
 function showLoggedOut() {
@@ -266,6 +301,7 @@ async function loadProfile() {
   document.getElementById("loggedOutCard").hidden = true;
   document.getElementById("profileContent").hidden = false;
   document.getElementById("profileName").textContent = `Logged in as ${me.username}`;
+  document.getElementById("adminTools").hidden = me.role !== "ADMIN";
 
   loadMade(me);
   loadSaved();

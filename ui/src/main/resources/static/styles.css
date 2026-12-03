@@ -296,6 +296,11 @@ textarea {
     font-size: clamp(2rem, 5vw, 3rem);
 }
 
+/* "Source: openstove.org" on scraped recipes: sits just under the title (pulls up into its bottom margin) */
+#recipeContainer .card .source {
+    margin: -1rem 0 1.5rem;
+}
+
 #recipeContainer .card h3 {
     margin-top: 1.7rem;
 }
