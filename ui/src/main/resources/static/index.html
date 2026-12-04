@@ -19,6 +19,7 @@
                 <option value="">All meal types</option>
                 <!-- app.js adds one option per meal type -->
             </select>
+            <button id="randomRecipeButton" type="button">Random Recipe</button>
             <button id="addRecipeButton" type="button" popovertarget="addRecipePopover" hidden>Add Recipe</button>
             <button id="profileLink" type="button" hidden>My Profile</button>
         </div>
@@ -83,6 +84,8 @@
             <p id="loginMessage" class="error"></p>
         </section>
     </div>
+
+    <p id="randomMessage" class="error" hidden></p>
 
     <div id="recipeCards"></div>
 

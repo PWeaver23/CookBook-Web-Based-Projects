@@ -21,6 +21,29 @@ async function searchBar() {
   
 }
 
+// Picks one recipe at random from ALL recipes in the database and opens its page.
+async function randomRecipe() {
+  const message = document.getElementById("randomMessage");
+  message.hidden = true;
+
+  const result = await callApi("GET", "", RECIPE_API);
+  if (!result.ok) {
+    message.textContent = "Couldn't load recipes right now.";
+    message.hidden = false;
+    return;
+  }
+
+  const recipes = result.data;
+  if (recipes.length === 0) {
+    message.textContent = "There are no recipes yet.";
+    message.hidden = false;
+    return;
+  }
+
+  const pick = recipes[Math.floor(Math.random() * recipes.length)];   // 0 up to (count - 1)
+  window.location.href = `recipe.html?id=${pick.id}`;                   // same page the recipe cards open
+}
+
 async function loadTypes() {
     const response = await fetch(TYPE_API);
     if (!response.ok) throw new Error(`Recipes request failed: ${response.status}`);
@@ -157,6 +180,7 @@ document.getElementById('dropIngredientRow').addEventListener('click', () => dro
 document.getElementById('dropStepRow').addEventListener('click', () => dropStepRow());
 document.getElementById('searchBar').addEventListener('search', () => searchBar());
 document.getElementById('typeFilter').addEventListener('change', () => showRecipes());
+document.getElementById('randomRecipeButton').addEventListener('click', () => randomRecipe());
 
 
 // ---------- Account API ----------
