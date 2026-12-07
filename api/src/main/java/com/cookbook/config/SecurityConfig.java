@@ -35,6 +35,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -128,16 +129,29 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
-    // ── CORS. The page (localhost:8081) may call the API and send the Authorization header ──
+    // ── CORS. The website may call the API and send the Authorization header ──
+    // Which website addresses are allowed comes from cookbook.cors-allowed-origins:
+    // localhost:8081 on your computer, the real site address (CORS_ALLOWED_ORIGINS) in the cloud.
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${cookbook.cors-allowed-origins}") String allowedOrigins) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of("http://localhost:8081"));
+        cors.setAllowedOrigins(parseOrigins(allowedOrigins));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return source;
+    }
+
+    // "https://a.com, https://b.com/" -> ["https://a.com", "https://b.com"]
+    // A browser sends its address without a trailing slash, so one typed by mistake is removed.
+    static List<String> parseOrigins(String allowedOrigins) {
+        return Arrays.stream(allowedOrigins.split(","))
+            .map(String::trim)
+            .map(origin -> origin.replaceAll("/+$", ""))
+            .filter(origin -> !origin.isEmpty())
+            .toList();
     }
 }
