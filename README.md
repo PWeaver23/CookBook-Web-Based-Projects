@@ -1,5 +1,6 @@
 # CookBook Web App
 
+Published website: https://cookbook-ui.onrender.com/index.html
 
 RUN
     docker compose build --no-cache (use if recetly made changes aren't appearing on site)
