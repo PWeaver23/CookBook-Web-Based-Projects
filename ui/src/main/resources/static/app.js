@@ -1,6 +1,8 @@
-const RECIPE_API = "http://localhost:8080/api/recipes";
-const ACCOUNT_API = "http://localhost:8080/api/auth";
-const TYPE_API = "http://localhost:8080/api/types"
+// Where the API is: set by config.js (from the API_BASE_URL setting), or localhost when running on your computer.
+const API_BASE = window.COOKBOOK_API_BASE || "http://localhost:8080";
+const RECIPE_API = `${API_BASE}/api/recipes`;
+const ACCOUNT_API = `${API_BASE}/api/auth`;
+const TYPE_API = `${API_BASE}/api/types`
 
 console.log("app.js loaded");
 
