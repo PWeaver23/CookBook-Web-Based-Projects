@@ -1,6 +1,11 @@
 # CookBook Web App
 
-Published website: https://cookbook-ui.onrender.com/index.html
+## Live Site
+
+**[https://cookbook-ui.onrender.com/](https://cookbook-ui.onrender.com/)**
+
+Hosted on Render's free plan, which puts the site to sleep after 15 minutes without visitors.
+The first visit after that can take up to a minute to load while it starts back up.
 
 RUN
     docker compose build --no-cache (use if recetly made changes aren't appearing on site)
