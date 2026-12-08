@@ -14,30 +14,27 @@ deployed to the web on Render with MongoDB Atlas.
 
 ## What We Liked *(team)*
 
-- Jaxon:
+- Jaxon: I enjoyed messing around with css and setting up the api endpoints. It was nice to see how everything worked in semi real time and be able to deal with real data.
 - Kenshin:
 - Preston: Building the web scraper. It was cool to see real recipes from another site show up in our app automatically.
 ## What We Didn't Like *(team)*
 
-- Jaxon:
+- Jaxon: the button and form for users to add their own recipes took way longer than I expected it too and I ran into so many troubles with it.
 - Kenshin:
 - Preston: Deployment took much longer than expected. Our Azure subscription expired partway through, so we had to switch to Render and MongoDB Atlas.
 
 ## Team Strengths *(team)*
 
-Ideas to start from: small pull requests reviewed before merging to `main`; splitting work by feature
-(UI redesign, search, scraper, accounts); a large automated test suite.
-
--
--
+- small pull requests reviewed before merging to `main`
+- splitting work by feature (UI redesign, search, scraper, accounts)
+- a large automated test suite.
 
 ## Where We Want to Improve *(team)*
 
-Ideas to start from: keeping tests updated when a feature changes (the recipe tests broke when login was
-added and weren't caught until release); keeping the README current; planning hosting earlier.
-
--
--
+- keeping tests updated when a feature changes (the recipe tests broke when login was
+added and weren't caught until release)
+- keeping the README current
+- planning hosting earlier.
 
 ## Challenges and How We Overcame Them
 
@@ -49,9 +46,9 @@ added and weren't caught until release); keeping the README current; planning ho
 | **Not adding duplicate recipes** when the scraper runs again, or when two runs overlap. | Each scraped recipe remembers its source page; the scraper checks that before downloading, cleans up URLs, and runs one at a time. Tested with automated tests. |
 | **Testing the scheduled scraper** without waiting a week. | Temporarily ran it daily and added an admin-only "Run recipe scraper now" button. |
 | **Tests that needed a database** or broke after adding login. | Replaced MongoDB with mocks in tests so all 79 run anywhere with one command; updated the tests to log in. |
-| *(team: add your own)* | |
+
 
 ## If We Did It Again *(team)*
 
--
--
+- we would start out by setting up the hosted site with a branch for local development so that it would be less of a headache right before the end.
+- we would spend a lot more time working on the webscraper so that we could get more data from it, even though we are pulling from an entire site it's only saving like 9 recipes at a time right now.
