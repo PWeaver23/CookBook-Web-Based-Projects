@@ -22,18 +22,18 @@ public enum RecipeType {
         return text;
     }
 
+    // "Late Night Munchies", "LATENIGHTMUCHIES" or "dinner" -> the matching type (any upper/lower case).
+    // Unknown text (or none) -> null. New types added above work here automatically.
     public static RecipeType textToType(String text) {
-        return switch (text) {
-            case "Breakfast" -> BREAKFAST;
-            case "Lunch" -> LUNCH;
-            case "Dinner" -> DINNER;
-            case "Dessert" -> DESSERT;
-            case "Beverage" -> BEVERAGE;
-            case "Snack" -> SNACK;
-            case "Brunch" -> BRUNCH;
-            case "Linner" -> LINNER;
-            case "Late Night Munchies" -> LATENIGHTMUCHIES;
-            default -> null;
-        };
+        if (text == null) {
+            return null;
+        }
+        String wanted = text.trim();
+        for (RecipeType type : values()) {
+            if (type.text.equalsIgnoreCase(wanted) || type.name().equalsIgnoreCase(wanted)) {
+                return type;
+            }
+        }
+        return null;
     }
 }
