@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.validation.Valid;
+
+import java.net.URI;
 import java.util.List;
 
 //API endpoint for recipes, stored in the MongoDB "recipes" collection.
@@ -64,29 +67,27 @@ public class RecipeController {
         return recipes.findByRecipeType(recipeType);
     }
 
-    // POST /api/recipes creates a new recipe, returning 201 Created with a Location header pointing at the new entry
+    // POST /api/recipes creates a new recipe, returning 201 Created with a Location header pointing at the new entry.
+    // @Valid checks the rules in RecipeRequest (title, type, ingredients and steps are required) and answers 400 if one fails.
     @PostMapping
-    public RecipeResponse create(@RequestBody RecipeRequest body, Authentication caller) {
+    public ResponseEntity<RecipeResponse> create(@Valid @RequestBody RecipeRequest body, Authentication caller) {
         Account user = users.findByUsername(caller.getName()).orElseThrow();
         Recipe recipe = new Recipe(
             body.title(),
-            RecipeType.textToType(body.recipeType()),
+            knownType(body.recipeType()),
             user.getId(),            // <-- from the token, not the body
             body.ingredients(),
             body.steps()
         );
-        return RecipeResponse.from(recipes.save(recipe));
+        Recipe saved = recipes.save(recipe);
+        return ResponseEntity.created(URI.create("/api/recipes/" + saved.getId())).body(RecipeResponse.from(saved));
     }
 
     // PUT /api/recipes/{id} updates a recipe. Only the recipe's creator or an admin may do this.
     @PutMapping("/{id}")
-    public RecipeResponse update(@PathVariable String id, @RequestBody RecipeRequest body, Authentication caller) {
+    public RecipeResponse update(@PathVariable String id, @Valid @RequestBody RecipeRequest body, Authentication caller) {
         Recipe recipe = findRecipeCallerMayChange(id, caller);
-
-        RecipeType type = RecipeType.textToType(body.recipeType());
-        if (type == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown recipe type " + body.recipeType());
-        }
+        RecipeType type = knownType(body.recipeType());
 
         recipe.setTitle(body.title());
         recipe.setRecipeType(type);
@@ -102,6 +103,15 @@ public class RecipeController {
     public void delete(@PathVariable String id, Authentication caller) {
         Recipe recipe = findRecipeCallerMayChange(id, caller);
         recipes.delete(recipe);
+    }
+
+    // "Dinner" or "DINNER" -> RecipeType.DINNER. Anything else stops the request with 400.
+    private static RecipeType knownType(String text) {
+        RecipeType type = RecipeType.textToType(text);
+        if (type == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown recipe type " + text);
+        }
+        return type;
     }
 
     // Finds the recipe and checks that the caller may change it:

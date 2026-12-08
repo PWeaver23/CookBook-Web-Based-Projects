@@ -1,6 +1,8 @@
 package com.cookbook.controller;
 
 import com.cookbook.data.RecipeRepository;
+import com.cookbook.data.UserRepository;
+import com.cookbook.model.Account;
 import com.cookbook.model.Recipe;
 import com.cookbook.model.RecipeType;
 
@@ -10,9 +12,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +52,10 @@ class RecipeControllerTest {
 
     @MockitoBean
     RecipeRepository recipes;
+
+    // RecipeController also looks up accounts (to know who is creating or changing a recipe).
+    @MockitoBean
+    UserRepository users;
 
     // Builds a recipe that looks like one loaded from MongoDB (it has an id).
     private static Recipe recipe(String id, String title, RecipeType type) {
@@ -192,8 +201,12 @@ class RecipeControllerTest {
     @Nested
     class CreateRecipe {
 
+        // The logged-in user ("ada", account id 1), as Spring Security hands it to the controller.
+        private final TestingAuthenticationToken ada = new TestingAuthenticationToken("ada", null, "ROLE_USER");
+
         // MongoDB sets the id when a recipe is saved; the mock does the same.
         private void saveAssignsId(String id) {
+            when(users.findByUsername("ada")).thenReturn(Optional.of(new Account(1L, "ada", "hash", "USER", new HashSet<>())));
             when(recipes.save(any(Recipe.class))).thenAnswer(call -> {
                 Recipe saved = call.getArgument(0);
                 saved.setId(id);
@@ -201,21 +214,26 @@ class RecipeControllerTest {
             });
         }
 
+        // POST /api/recipes as ada with this JSON body
+        private ResultActions createAsAda(String json) throws Exception {
+            return mvc.perform(post("/api/recipes")
+                .principal(ada)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+        }
+
         @Test
         void savesTheRecipeAndReturns201WithLocation() throws Exception {
             saveAssignsId("new123");
 
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {
-                          "title": "Buttered Toast",
-                          "recipeType": "BREAKFAST",
-                          "postedById": 1,
-                          "ingredients": ["1 slice bread", "1 Tbsp butter"],
-                          "steps": ["Toast the bread.", "Spread the butter."]
-                        }
-                        """))
+            createAsAda("""
+                    {
+                      "title": "Buttered Toast",
+                      "recipeType": "Breakfast",
+                      "ingredients": ["1 slice bread", "1 Tbsp butter"],
+                      "steps": ["Toast the bread.", "Spread the butter."]
+                    }
+                    """)
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/recipes/new123"))
                 .andExpect(jsonPath("$.id").value("new123"))
@@ -232,12 +250,36 @@ class RecipeControllerTest {
         }
 
         @Test
+        void acceptsTheTypeInCapitalsToo() throws Exception {
+            saveAssignsId("new124");
+
+            createAsAda("""
+                    {"title": "Toast", "recipeType": "BREAKFAST", "ingredients": ["bread"], "steps": ["Toast it."]}
+                    """)
+                .andExpect(status().isCreated());
+
+            ArgumentCaptor<Recipe> saved = ArgumentCaptor.forClass(Recipe.class);
+            verify(recipes).save(saved.capture());
+            assertThat(saved.getValue().getRecipeType()).isEqualTo(RecipeType.BREAKFAST);
+        }
+
+        @Test
+        void usesTheLoggedInUserNotThePostedByIdInTheBody() throws Exception {
+            // Someone tries to post a recipe as account 999. The API must use the token's account (ada = 1).
+            saveAssignsId("new125");
+
+            createAsAda("""
+                    {"title": "Salt", "recipeType": "Snack", "postedById": 999, "ingredients": ["salt"], "steps": ["Eat."]}
+                    """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.postedById").value(1));
+        }
+
+        @Test
         void returns400WhenTitleIsMissing() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"recipeType": "SNACK", "postedById": 1, "ingredients": ["salt"], "steps": ["Eat."]}
-                        """))
+            createAsAda("""
+                    {"recipeType": "Snack", "ingredients": ["salt"], "steps": ["Eat."]}
+                    """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Title is required"));
 
@@ -246,11 +288,9 @@ class RecipeControllerTest {
 
         @Test
         void returns400WhenRecipeTypeIsMissing() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"title": "Salt", "postedById": 1, "ingredients": ["salt"], "steps": ["Eat."]}
-                        """))
+            createAsAda("""
+                    {"title": "Salt", "ingredients": ["salt"], "steps": ["Eat."]}
+                    """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Recipe type is required"));
 
@@ -258,38 +298,10 @@ class RecipeControllerTest {
         }
 
         @Test
-        void returns400WhenPostedByIdIsNotPositive() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"title": "Salt", "recipeType": "SNACK", "postedById": 0, "ingredients": ["salt"], "steps": ["Eat."]}
-                        """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Posted by is required"));
-
-            verify(recipes, never()).save(any());
-        }
-
-        @Test
-        void returns400WhenPostedByIdIsMissing() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"title": "Salt", "recipeType": "SNACK", "ingredients": ["salt"], "steps": ["Eat."]}
-                        """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Posted by is required"));
-
-            verify(recipes, never()).save(any());
-        }
-
-        @Test
         void returns400WhenIngredientsOrStepsAreMissing() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"title": "Salt", "recipeType": "SNACK", "postedById": 1}
-                        """))
+            createAsAda("""
+                    {"title": "Salt", "recipeType": "Snack", "ingredients": [], "steps": []}
+                    """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("At least one ingredient is required")))
                 .andExpect(jsonPath("$.error", containsString("At least one step is required")));
@@ -299,22 +311,19 @@ class RecipeControllerTest {
 
         @Test
         void returns400ForAnUnknownRecipeType() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                        {"title": "Pizza", "recipeType": "PIZZA", "postedById": 1, "ingredients": ["dough"], "steps": ["Bake."]}
-                        """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("The request body isn't valid JSON for this endpoint"));
+            saveAssignsId("never-used");
+
+            createAsAda("""
+                    {"title": "Pizza", "recipeType": "PIZZA", "ingredients": ["dough"], "steps": ["Bake."]}
+                    """)
+                .andExpect(status().isBadRequest());
 
             verify(recipes, never()).save(any());
         }
 
         @Test
         void returns400ForBrokenJson() throws Exception {
-            mvc.perform(post("/api/recipes")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{ this is not json"))
+            createAsAda("{ this is not json")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("The request body isn't valid JSON for this endpoint"));
 
