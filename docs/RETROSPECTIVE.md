@@ -16,13 +16,12 @@ deployed to the web on Render with MongoDB Atlas.
 
 - Jaxon:
 - Kenshin:
-- Preston:
-
+- Preston: Building the web scraper. It was cool to see real recipes from another site show up in our app automatically.
 ## What We Didn't Like *(team)*
 
 - Jaxon:
 - Kenshin:
-- Preston:
+- Preston: Deployment took much longer than expected. Our Azure subscription expired partway through, so we had to switch to Render and MongoDB Atlas.
 
 ## Team Strengths *(team)*
 
