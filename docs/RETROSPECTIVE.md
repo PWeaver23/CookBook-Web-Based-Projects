@@ -15,12 +15,12 @@ deployed to the web on Render with MongoDB Atlas.
 ## What We Liked *(team)*
 
 - Jaxon: I enjoyed messing around with css and setting up the api endpoints. It was nice to see how everything worked in semi real time and be able to deal with real data.
-- Kenshin:
+- Kenshin: I liked adding whatever I wanted like the new recipe types especially Late night munchies even though we never really used it 
 - Preston: Building the web scraper. It was cool to see real recipes from another site show up in our app automatically.
 ## What We Didn't Like *(team)*
 
 - Jaxon: the button and form for users to add their own recipes took way longer than I expected it too and I ran into so many troubles with it.
-- Kenshin:
+- Kenshin: Setting up the user's own profile page took much longer and was a lot harder than I thought
 - Preston: Deployment took much longer than expected. Our Azure subscription expired partway through, so we had to switch to Render and MongoDB Atlas.
 
 ## Team Strengths *(team)*
